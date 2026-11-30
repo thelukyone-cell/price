@@ -33,7 +33,8 @@
 <main class="card" id="app"><div class="loading">Загрузка…</div></main>
 
 <script src="config.js"></script>
-<script src="../common.js?v=2"></script>
+<script src="../aliases.js?v=1"></script>
+<script src="../common.js?v=3"></script>
 <script>
 (async function () {
   const app = document.getElementById("app");
@@ -45,7 +46,10 @@
 
   try {
     const [items, retailOf] = await Promise.all([Price.loadPrice(), Price.loadRetail()]);
-    const it = items.find(x => x.id === id.trim());
+    const idt = id.trim();
+    // старый код (напечатанный ранее QR) → новый код товара, если тот изменился
+    let it = items.find(x => x.id === idt);
+    if (!it && window.PRICE_ALIASES && PRICE_ALIASES[idt]) it = items.find(x => x.id === PRICE_ALIASES[idt]);
     if (!it) { app.innerHTML = shop + `<div class="err">Товар с кодом «${esc(id)}» не найден в прайсе.</div>`; return; }
 
     const retail = retailOf(it);

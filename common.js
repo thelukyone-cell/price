@@ -14,8 +14,12 @@
 //   - в разделах «...для бытового применения» ДВ стоит в D или E, а в F/G — от каких вредителей.
 (function () {
   const cfg = window.PRICE_CONFIG;
+  // Вкладки, в которых не нашлось ни одного товара (показываем предупреждение на странице печати).
+  const tabWarnings = [];
   // Столбцы основного формата (A–I). Без строки заголовков вкладка читается так.
   const DEFAULT_COLS = { name: 0, maker: 1, form: 2, dv: 3, group: 4, pack: 6, unit: 7, price: 8 };
+  // Вариант без колонки «Расход»: цена в H, а «Упаковка» и «Ед. изм.» — в F и G.
+  const ALT_COLS = { name: 0, maker: 1, form: 2, dv: 3, group: 4, pack: 5, unit: 6, price: 7 };
   const HEADER_COLS = [
     [/^наименован/, "name"], [/^производ/, "maker"], [/^формуляц/, "form"], [/^дв$/, "dv"],
     [/^групп/, "group"], [/^упаков/, "pack"], [/^ед\.?\s*изм/, "unit"], [/^цена/, "price"], [/^описан/, "desc"],
@@ -57,6 +61,16 @@
     return isNaN(value) ? null : { value, note: m[2] };
   }
 
+  // Сколько «настоящих» цен в колонке (фасовки вроде «1шт» не в счёт).
+  function priceScore(rows, col) {
+    let n = 0;
+    for (const r of rows) {
+      const p = parsePrice(clean(r[col]));
+      if (p && (p.note === "" || /скидк|от об|руб/i.test(p.note))) n++;
+    }
+    return n;
+  }
+
   // Короткий постоянный код товара: хэш от «название + формуляция + фасовка».
   // Не зависит от цены и порядка строк — меняется только если переименовать товар или фасовку.
   function makeId(it) {
@@ -80,7 +94,11 @@
   function parseList(rows, source, sheet) {
     const items = [];
     const equipment = /оборудован|сиз/i.test(sheet || "");
-    let c = DEFAULT_COLS, household = false, last = null;
+    // Если строки заголовков нет, раскладку колонок выбираем по тому, где реально стоят цены:
+    // после удаления колонки «Расход» цена сдвигается из I в H.
+    let c = rows.some(headerCols) ? DEFAULT_COLS
+      : (priceScore(rows, ALT_COLS.price) > priceScore(rows, DEFAULT_COLS.price) ? ALT_COLS : DEFAULT_COLS);
+    let household = false, last = null;
     for (const r of rows) {
       const cell = k => k === undefined ? "" : clean(r[k]);
       const filled = r.filter(x => clean(x)).length;
@@ -155,11 +173,15 @@
     const csv = base + "/export?format=csv";
     if (!sheets) return [parseList(await fetchCSV(csv, n), n, "")];
     // первую вкладку берём без gid — ровно как раньше
-    return Promise.all(sheets.map(async (sh, k) =>
-      parseList(await fetchCSV(k ? csv + "&gid=" + sh.gid : csv, n), n, sh.name)));
+    return Promise.all(sheets.map(async (sh, k) => {
+      const list = parseList(await fetchCSV(k ? csv + "&gid=" + sh.gid : csv, n), n, sh.name);
+      if (!list.length) tabWarnings.push("Вкладка «" + sh.name + "» прайса №" + n + " дала 0 товаров — проверьте структуру таблицы.");
+      return list;
+    }));
   }
 
   async function loadPrice() {
+    tabWarnings.length = 0;
     const srcs = [].concat(cfg.PRICE_LISTS || []).filter(Boolean);
     if (!srcs.length) throw new Error("В config.js не указаны ссылки на прайсы (PRICE_LISTS).");
     const files = await Promise.all(srcs.map((src, n) => loadFile(src, n + 1)));
@@ -221,5 +243,5 @@
   const variant = it => [it.form && it.form.length <= LONG_FORM ? it.form : "", it.pack].filter(Boolean).join(" · ");
   const description = it => [it.form && it.form.length > LONG_FORM ? it.form : "", it.desc].filter(Boolean).join("\n");
 
-  window.Price = { parseCSV, parseList, loadPrice, loadRetail, formatPrice, productUrl, variant, description };
+  window.Price = { parseCSV, parseList, loadPrice, loadRetail, formatPrice, productUrl, variant, description, warnings: () => tabWarnings.slice() };
 })();

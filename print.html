@@ -87,7 +87,7 @@
 <style id="pagestyle"></style>
 
 <script src="config.js"></script>
-<script src="common.js?v=2"></script>
+<script src="common.js?v=3"></script>
 <script>
 (async function () {
   const sheet = document.getElementById("sheet"), info = document.getElementById("info");
@@ -125,8 +125,10 @@
   const tags = [...sheet.children];
   function updateInfo() {
     const n = tags.filter(t => !t.classList.contains("off") && t.style.display !== "none").length;
+    const warn = Price.warnings().map(esc).join(" ");
     info.innerHTML = `Товаров в прайсе: ${items.length}. К печати: <b>${n}</b>. Клик по ценнику — исключить/вернуть. ` +
-      `QR ведут на: ${esc(Price.productUrl(""))}`;
+      `QR ведут на: ${esc(Price.productUrl(""))}` +
+      (warn ? `<br><span class="err">${warn}</span>` : "");
   }
 
   sheet.addEventListener("click", e => { const t = e.target.closest(".tag"); if (t) { t.classList.toggle("off"); updateInfo(); } });
