@@ -75,5 +75,11 @@ window.PRICE_ALIASES = {
   "nitzy": "1eyzh6x",
   "qyom2r": "1bkj6fg",
   "1hrybat": "pmgo5e",
-  "sgahzn": "15ralgq"
+  "sgahzn": "15ralgq",
+  "1l3yvq4": "1rm0pa",
+  "1jcjj8o": "11f1r3l",
+  "upri09": "1todopm",
+  "c0ai1m": "jt7hfb",
+  "9mccbv": "16tuj8o",
+  "tj3htx": "1cb4328"
 };
